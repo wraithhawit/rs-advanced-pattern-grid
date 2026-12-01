@@ -34,6 +34,8 @@ public abstract class PatternGridBlockEntityMixin implements AdvancedGridHost {
     private static final String RSAPG$TAG_OLD_UPGRADE = "rsapg_upgrade";
     @Unique
     private static final String RSAPG$TAG_AUTO_PLACE = "rsapg_auto_place";
+    @Unique
+    private static final String RSAPG$TAG_SPARE_BLANKS = "rsapg_spare_blanks";
 
     @Unique
     private UpgradeContainer rsapg$upgrades;
@@ -70,11 +72,17 @@ public abstract class PatternGridBlockEntityMixin implements AdvancedGridHost {
         if (rsapg$state.autoPlace) {
             tag.putBoolean(RSAPG$TAG_AUTO_PLACE, true);
         }
+        if (rsapg$state.spareBlanks != AdvancedGridState.MIN_SPARE_BLANKS) {
+            tag.putInt(RSAPG$TAG_SPARE_BLANKS, rsapg$state.spareBlanks);
+        }
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
     private void rsapg$load(final CompoundTag tag, final HolderLookup.Provider provider, final CallbackInfo ci) {
         rsapg$state.autoPlace = tag.getBoolean(RSAPG$TAG_AUTO_PLACE);
+        rsapg$state.spareBlanks = tag.contains(RSAPG$TAG_SPARE_BLANKS)
+            ? AdvancedGridState.clampSpareBlanks(tag.getInt(RSAPG$TAG_SPARE_BLANKS))
+            : AdvancedGridState.MIN_SPARE_BLANKS;
         rsapg$upgrades.clearContent();
         if (tag.contains(RSAPG$TAG_UPGRADES)) {
             ContainerUtil.read(tag.getCompound(RSAPG$TAG_UPGRADES), rsapg$upgrades, provider);

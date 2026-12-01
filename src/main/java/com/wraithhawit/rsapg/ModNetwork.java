@@ -31,9 +31,9 @@ public final class ModNetwork {
     /**
      * 2 = upgrade panel + blank counts (0.1.1+); 3 = recipe-tree plan (0.1.6); 4 = plan line location
      * (0.1.7); 5 = recipe-tree encode (0.1.8); 6 = request carries a recipe id (0.1.9); 7 = auto-place
-     * toggle property + EMI transfer context (0.1.11+).
+     * toggle property + EMI transfer context (0.1.11+); 8 = spare-blanks property (0.1.15); 9 = wireless grid item + state component (0.2.0).
      */
-    public static final String PROTOCOL = "7";
+    public static final String PROTOCOL = "9";
 
     private ModNetwork() {
     }

@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "rsapg:item/wireless_advanced_pattern_grid/inactive"
+  }
+}

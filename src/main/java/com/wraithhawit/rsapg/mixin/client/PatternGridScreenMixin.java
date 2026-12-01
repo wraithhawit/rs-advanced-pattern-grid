@@ -11,6 +11,7 @@ import com.wraithhawit.rsapg.GridUpgradeDestination;
 import com.wraithhawit.rsapg.RSAPG;
 import com.wraithhawit.rsapg.compat.Rfs;
 import com.wraithhawit.rsapg.client.AutoPlaceSideButtonWidget;
+import com.wraithhawit.rsapg.client.SpareBlanksScreen;
 import com.wraithhawit.rsapg.menu.AdvancedGridProperties;
 import com.wraithhawit.rsapg.menu.AdvancedMenu;
 import com.wraithhawit.rsapg.menu.AdvancedUpgradeSlot;
@@ -34,6 +35,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Advanced grid additions to RS's pattern grid screen:
@@ -194,6 +196,8 @@ public abstract class PatternGridScreenMixin extends AbstractContainerScreen<Pat
             if (Rfs.isLoaded()) {
                 lines.add(Component.translatable("gui.rsapg.blanks.fluid", rsapg$longCount(fluid)).getVisualOrderText());
             }
+            lines.add(Component.translatable("gui.rsapg.blanks.spares",
+                menu.getProperty(AdvancedGridProperties.SPARE_BLANKS).getValue()).getVisualOrderText());
             graphics.renderTooltip(font, lines, mouseX, mouseY);
         }
     }
@@ -219,6 +223,26 @@ public abstract class PatternGridScreenMixin extends AbstractContainerScreen<Pat
         graphics.pose().popPose();
         if (mouseX >= x && mouseX <= x + RSAPG$ICON && mouseY >= y && mouseY <= y + RSAPG$ICON) {
             graphics.renderTooltip(font, font.split(status.tooltip(), 200), mouseX, mouseY);
+        }
+    }
+
+    /** Clicking the blank-pattern icon opens the spare-blanks amount screen. */
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void rsapg$clickBlankIcon(final double mouseX, final double mouseY, final int button,
+                                      final CallbackInfoReturnable<Boolean> cir) {
+        if (button != 0 || !rsapg$advanced() || minecraft == null || minecraft.player == null) {
+            return;
+        }
+        final Slot blankSlot = rsapg$blankSlot();
+        if (blankSlot == null) {
+            return;
+        }
+        final int x = leftPos + blankSlot.x;
+        final int y = topPos + blankSlot.y;
+        if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+            minecraft.setScreen(new SpareBlanksScreen(this, minecraft.player.getInventory(),
+                menu.getProperty(AdvancedGridProperties.SPARE_BLANKS)));
+            cir.setReturnValue(true);
         }
     }
 

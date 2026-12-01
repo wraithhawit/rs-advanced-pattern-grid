@@ -229,16 +229,20 @@ public final class AdvancedGridLogic {
         }
         final com.refinedmods.refinedstorage.common.autocrafting.ProcessingPatternState processing =
             pattern.get(DataComponents.INSTANCE.getProcessingPatternState());
+        // The pattern's own inputs, so placement can tell a fluid recipe (kept out of carded autocrafters).
+        final List<List<com.refinedmods.refinedstorage.api.resource.ResourceAmount>> inputs = processing == null
+            ? List.of()
+            : processing.ingredients().stream().flatMap(Optional::stream).map(i -> List.of(i.input())).toList();
         if (processing != null && transfer != null && transfer.kind() == kind
             && com.wraithhawit.rsapg.tree.ProcessingTransferMatch.matches(
                 processing.ingredients().stream().flatMap(Optional::stream).map(i -> i.input()).toList(), transfer.inputs(),
                 AdvancedGridLogic::isGtCircuit)
             && com.wraithhawit.rsapg.tree.ProcessingTransferMatch.matches(
                 processing.outputs().stream().flatMap(Optional::stream).toList(), transfer.outputs())) {
-            return new com.wraithhawit.rsapg.tree.RecipeRequest(kind, transfer.label(), List.of(), List.of(),
+            return new com.wraithhawit.rsapg.tree.RecipeRequest(kind, transfer.label(), inputs, List.of(),
                 transfer.workstations(), transfer.recipeId());
         }
-        return new com.wraithhawit.rsapg.tree.RecipeRequest(kind, "", List.of(), List.of(), List.of(), null);
+        return new com.wraithhawit.rsapg.tree.RecipeRequest(kind, "", inputs, List.of(), List.of(), null);
     }
 
     private static final net.minecraft.resources.ResourceLocation GT_CIRCUIT =
@@ -487,8 +491,9 @@ public final class AdvancedGridLogic {
     }
 
     /**
-     * Craft ahead: with the upgrade in, keep one plain blank in the network, and one fluid blank
-     * when the network has a pattern for them.
+     * Craft ahead: with the upgrade in, keep the grid's spare count of plain blanks in the network
+     * (1-64, set by clicking the blank-pattern icon; 1 by default), and one fluid blank when the
+     * network has a pattern for them.
      */
     private static void stockSpares(final PatternGridBlockEntity grid, final Network network,
                                     final StorageNetworkComponent storage, final AdvancedGridState state,
@@ -498,10 +503,12 @@ public final class AdvancedGridLogic {
             return;
         }
         final AutocraftingNetworkComponent autocrafting = network.getComponent(AutocraftingNetworkComponent.class);
-        GridStatus status = keepOne(grid, autocrafting, storage, plainBlank(), "blank", actor, true);
+        GridStatus status = keepStocked(grid, autocrafting, storage, plainBlank(), state.spareBlanks, "blank",
+            actor, true);
         final ItemResource fluid = fluidBlank();
         if (fluid != null && !autocrafting.getPatternsByOutput(fluid).isEmpty()) {
-            final GridStatus fluidStatus = keepOne(grid, autocrafting, storage, fluid, "fluid blank", actor, false);
+            final GridStatus fluidStatus = keepStocked(grid, autocrafting, storage, fluid, 1, "fluid blank", actor,
+                false);
             if (status == GridStatus.NONE) {
                 status = fluidStatus;
             }
@@ -512,18 +519,65 @@ public final class AdvancedGridLogic {
         setSpareStatus(grid, status);
     }
 
-    private static GridStatus keepOne(final PatternGridBlockEntity grid, final AutocraftingNetworkComponent autocrafting,
-                                      final StorageNetworkComponent storage, final ItemResource blank,
-                                      final String name, final Actor actor, final boolean warnWithoutPattern) {
-        if (storage.get(blank) >= 1) {
+    /**
+     * A recipe-tree batch ran out of blanks with {@code needed} patterns still to encode: ask for
+     * all of them at once, instead of the single blank an ordinary encode asks for, so running the
+     * batch again finishes it instead of placing one more pattern per run (asked for 2026-11-21).
+     *
+     * <p>Plain blanks: every pattern can use one (a fluid substitution pattern falls back to a
+     * plain blank). RS's {@code ensureTask} only adds what is not already being crafted, so the one
+     * blank the failed encode just asked for counts towards the total, and when the full amount
+     * can't be planned it crafts as many as the network has resources for. Needs the Autocrafting
+     * Upgrade, like every other blank the grid crafts.
+     *
+     * @return why the batch stopped, for the plan line
+     */
+    public static String requestBlanksForBatch(final PatternGridBlockEntity grid, final int needed,
+                                               final String requester) {
+        final String counted = needed == 1 ? "1 more blank pattern" : needed + " more blank patterns";
+        final Network network = grid.getNetworkForItem();
+        if (network == null || !grid.isGridActive()) {
+            return "out of blank patterns (" + counted + " needed) and the grid lost its network";
+        }
+        if (!hasUpgrade(grid)) {
+            return "out of blank patterns: " + counted + " needed (an Autocrafting Upgrade in the grid would craft them)";
+        }
+        final AutocraftingNetworkComponent autocrafting = network.getComponent(AutocraftingNetworkComponent.class);
+        if (autocrafting.getPatternsByOutput(plainBlank()).isEmpty()) {
+            return "out of blank patterns: " + counted + " needed, and the network has no pattern for blank patterns";
+        }
+        final EnsureResult result = autocrafting.ensureTask(plainBlank(), needed, new GridActor(requester),
+            new TimeoutableCancellationToken());
+        RSAPG.LOG.info("{}: tree batch out of blanks with {} patterns to go, asked for {} blanks: {}", where(grid),
+            needed, needed, result);
+        return switch (result) {
+            case TASK_CREATED -> "out of blank patterns: asked the network for " + counted
+                + "; run it again when they're crafted";
+            case TASK_ALREADY_RUNNING -> "out of blank patterns: " + counted
+                + " are already being crafted; run it again when they're done";
+            case MISSING_RESOURCES -> "out of blank patterns: " + counted
+                + " needed, and the network is missing the resources to craft them";
+        };
+    }
+
+    private static GridStatus keepStocked(final PatternGridBlockEntity grid,
+                                          final AutocraftingNetworkComponent autocrafting,
+                                          final StorageNetworkComponent storage, final ItemResource blank,
+                                          final int target, final String name, final Actor actor,
+                                          final boolean warnWithoutPattern) {
+        final long stocked = storage.get(blank);
+        if (stocked >= target) {
             return GridStatus.NONE;
         }
+        // RS only adds what is not already being crafted, so asking again while a craft runs is free.
+        final long missing = target - stocked;
         if (autocrafting.getPatternsByOutput(blank).isEmpty()) {
             return warnWithoutPattern ? GridStatus.SPARE_NO_BLANK_PATTERN : GridStatus.NONE;
         }
-        final EnsureResult result = autocrafting.ensureTask(blank, 1, actor, budget(SPARE_PLAN_BUDGET_MS));
+        final EnsureResult result = autocrafting.ensureTask(blank, missing, actor, budget(SPARE_PLAN_BUDGET_MS));
         if (result == EnsureResult.TASK_CREATED) {
-            RSAPG.LOG.info("{}: no spare {} in the network, asked for 1", where(grid), name);
+            RSAPG.LOG.info("{}: {} spare {} in the network of {} wanted, asked for {}", where(grid), stocked, name,
+                target, missing);
         } else if (result == EnsureResult.MISSING_RESOURCES) {
             RSAPG.LOG.info("{}: no spare {} and its crafting is missing resources; retry in {} s",
                 where(grid), name, SPARE_BACKOFF_TICKS / 20);

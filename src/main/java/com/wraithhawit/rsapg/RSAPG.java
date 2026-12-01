@@ -35,7 +35,13 @@ public final class RSAPG {
     public static final Logger LOG = LoggerFactory.getLogger("rsapg");
 
     public RSAPG(final IEventBus modBus) {
+        // First: its static items join ModBlocks.ITEMS before that register is attached to the bus.
+        com.wraithhawit.rsapg.wireless.ModWireless.register(modBus);
         ModBlocks.register(modBus);
+        NeoForge.EVENT_BUS.addListener(com.wraithhawit.rsapg.wireless.WirelessTick::onPlayerTick);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            com.wraithhawit.rsapg.client.WirelessClient.register(modBus);
+        }
         modBus.addListener(RSAPG::onBlockEntityValidBlocks);
         modBus.addListener(RSAPG::onCreativeTab);
         modBus.addListener(ModNetwork::register);

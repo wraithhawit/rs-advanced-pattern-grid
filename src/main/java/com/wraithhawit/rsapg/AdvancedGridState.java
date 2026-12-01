@@ -21,6 +21,18 @@ public final class AdvancedGridState {
 
     /** Side-button toggle: the create button places the new pattern like the recipe-tree dump. Saved. */
     public boolean autoPlace;
+
+    public static final int MIN_SPARE_BLANKS = 1;
+    public static final int MAX_SPARE_BLANKS = 64;
+    /**
+     * How many plain blank patterns the Autocrafting Upgrade keeps in the network (craft ahead).
+     * Set by clicking the blank-pattern icon. Saved.
+     */
+    public int spareBlanks = MIN_SPARE_BLANKS;
+
+    public static int clampSpareBlanks(final int amount) {
+        return Math.max(MIN_SPARE_BLANKS, Math.min(MAX_SPARE_BLANKS, amount));
+    }
     /**
      * The last recipe EMI's "+" transferred into this grid, so a processing pattern encoded from it
      * knows its machine. Not saved.

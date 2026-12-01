@@ -29,10 +29,26 @@ import net.minecraft.world.item.ItemStack;
  * fluid substitution, fuzzy check, gttweaks' circuit) and puts the pattern into its target.
  *
  * <p>The player's own grid recipe and output pattern are set aside first and put back afterwards.
- * Out of blanks stops the batch; what is done stays done, so running it again carries on.
+ * Out of blanks stops the batch and, with the Autocrafting Upgrade in, asks the network for every
+ * blank the rest of the batch needs; what is done stays done, so running it again carries on.
  */
 public final class TreeEncoder {
+    /** {@link #encodeOne}'s answer when the grid ran out of blanks; the batch stops and asks for them. */
+    private static final String OUT_OF_BLANKS = "!out of blank patterns";
+
     private TreeEncoder() {
+    }
+
+    /** Patterns the plan still places from {@code from} on, that one included: each takes a blank. */
+    private static int toPlace(final List<TreePlanner.Assignment> plan, final int from) {
+        int count = 0;
+        for (int i = from; i < plan.size(); i++) {
+            final TreePlanner.Assignment assignment = plan.get(i);
+            if (assignment.line().status() == PlanLine.Status.PLACE && assignment.target() != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private record GridActor(String name) implements Actor {
@@ -57,7 +73,8 @@ public final class TreeEncoder {
         String stopReason = null;
         int placed = 0;
         try {
-            for (final TreePlanner.Assignment assignment : plan) {
+            for (int at = 0; at < plan.size(); at++) {
+                final TreePlanner.Assignment assignment = plan.get(at);
                 final PlanLine line = assignment.line();
                 if (line.status() != PlanLine.Status.PLACE || assignment.target() == null) {
                     results.add(line);
@@ -69,6 +86,13 @@ public final class TreeEncoder {
                 }
                 final RecipeRequest request = requests.get(line.index());
                 final String problem = encodeOne(player, grid, request);
+                if (OUT_OF_BLANKS.equals(problem)) {
+                    // Ask for every blank the rest of the batch needs, this pattern included.
+                    stopReason = AdvancedGridLogic.requestBlanksForBatch(grid, toPlace(plan, at),
+                        player.getGameProfile().getName());
+                    results.add(failed(line, stopReason));
+                    continue;
+                }
                 if (problem != null) {
                     if (problem.startsWith("!")) {
                         stopReason = problem.substring(1);
@@ -149,14 +173,21 @@ public final class TreeEncoder {
         final AdvancedGridHost host = (AdvancedGridHost) grid;
         final boolean encoded = AdvancedGridLogic.tryEncode(grid, player.getGameProfile().getName());
         if (encoded && !acc.rsapg$getPatternOutput().getItem(0).isEmpty()) {
+            if (request.kind() == RecipeRequest.Kind.CRAFTING) {
+                // The matrix was loaded by code, not through rspolymorph's picker: pin EMI's recipe.
+                com.wraithhawit.rsapg.compat.RsPolymorph.pin(acc.rsapg$getPatternOutput().getItem(0),
+                    request.recipeId(), player.serverLevel());
+            }
             return null;
         }
         final GridStatus status = host.rsapg$state().shownStatus();
         // A batch never waits on a crafted blank; the upgrade keeps making spares for the next run.
         host.rsapg$state().cancelPending();
+        if (status == GridStatus.CRAFTING_BLANK || status == GridStatus.NO_BLANKS
+            || status == GridStatus.NO_BLANK_PATTERN || status == GridStatus.MISSING_RESOURCES) {
+            return OUT_OF_BLANKS;
+        }
         return "!" + switch (status) {
-            case CRAFTING_BLANK -> "out of blank patterns (more are being crafted; run it again)";
-            case NO_BLANKS, NO_BLANK_PATTERN, MISSING_RESOURCES -> "out of blank patterns";
             case NO_NETWORK -> "the grid lost its network";
             default -> "encoding failed (" + status.name().toLowerCase() + ")";
         };

@@ -4,8 +4,10 @@
   "package": "com.wraithhawit.rsapg.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractBaseContainerMenuAccessor",
     "AutocrafterBlockEntityAccessor",
     "PatternGridBlockEntityAccessor",
+    "PatternGridBlockEntityEnergyMixin",
     "PatternGridBlockEntityMixin",
     "PatternGridContainerMenuMixin"
   ],

@@ -72,7 +72,7 @@ public final class TreePlanner {
             final int tier = request.kind().internal() ? -1 : TreeDumpApi.requiredTier(level, request.recipeId());
             final Target target = choose(request, tier, targets);
             if (target == null) {
-                out.add(new Assignment(new PlanLine(i, PlanLine.Status.NO_TARGET, noTargetReason(request, tier), ""), null));
+                out.add(new Assignment(new PlanLine(i, PlanLine.Status.NO_TARGET, noTargetReason(request, tier, targets), ""), null));
                 inThisTree.remove(primary.resource());
                 continue;
             }
@@ -123,6 +123,10 @@ public final class TreePlanner {
             if (requiredTier >= 0 && target.tier >= 0 && target.tier < requiredTier) {
                 continue;
             }
+            if (target.carded && hasNonItemInput(request)) {
+                // A Wireless Autocrafting Card sends items only: the craft would wait forever.
+                continue;
+            }
             if (best == null || rank(target) < rank(best)) {
                 best = target;
             }
@@ -140,12 +144,29 @@ public final class TreePlanner {
         return tier * 2 + (target.holder != null ? 0 : 1);
     }
 
-    private static String noTargetReason(final RecipeRequest request, final int tier) {
+    /** True when the recipe takes a fluid (or any other non-item resource). */
+    static boolean hasNonItemInput(final RecipeRequest request) {
+        for (final List<ResourceAmount> slot : request.inputs()) {
+            for (final ResourceAmount amount : slot) {
+                if (!(amount.resource() instanceof com.refinedmods.refinedstorage.common.support.resource.ItemResource)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String noTargetReason(final RecipeRequest request, final int tier, final List<Target> targets) {
         if (request.kind().internal()) {
             return "no autocrafter with a free slot";
         }
         if (request.workstations().isEmpty()) {
             return "EMI names no machine for " + request.label();
+        }
+        if (hasNonItemInput(request) && targets.stream().anyMatch(t -> t.carded && t.kind == Kind.MACHINE
+            && t.free > 0 && t.machines.stream().anyMatch(request.workstations()::contains))) {
+            // Short: the preview has half a screen for it. Carded = rsmbac's Wireless Autocrafting Card.
+            return "needs a fluid; carded autocrafters send items only";
         }
         return tier >= 0
             ? "no free autocrafter facing a " + request.label() + " machine of tier " + tier + " or above"

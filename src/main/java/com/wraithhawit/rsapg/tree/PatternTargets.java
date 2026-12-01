@@ -64,10 +64,19 @@ public final class PatternTargets {
         @Nullable
         public final TreeDumpApi.PatternHolder holder;
         public final String name;
+        /** An autocrafter holding rsmbac's Wireless Autocrafting Card: it sends items only, never fluids. */
+        public final boolean carded;
         public int free;
 
         Target(final Kind kind, final ServerLevel level, final BlockPos pos, final List<ResourceLocation> machines,
                final int tier, @Nullable final TreeDumpApi.PatternHolder holder, final String name, final int free) {
+            this(kind, level, pos, machines, tier, holder, name, free, false);
+        }
+
+        Target(final Kind kind, final ServerLevel level, final BlockPos pos, final List<ResourceLocation> machines,
+               final int tier, @Nullable final TreeDumpApi.PatternHolder holder, final String name, final int free,
+               final boolean carded) {
+            this.carded = carded;
             this.kind = kind;
             this.level = level;
             this.pos = pos;
@@ -86,7 +95,7 @@ public final class PatternTargets {
         @Override
         public String toString() {
             return kind + ":" + free + (machines.isEmpty() ? "" : ":" + machines) + (tier >= 0 ? ":T" + tier : "")
-                + (holder != null ? ":holder" : "");
+                + (holder != null ? ":holder" : "") + (carded ? ":card" : "");
         }
     }
 
@@ -154,15 +163,17 @@ public final class PatternTargets {
         final String rawName = be instanceof Nameable nameable ? nameable.getDisplayName().getString()
             : Component.translatable(be.getBlockState().getBlock().getDescriptionId()).getString();
         final String name = rawName.strip();
+        // The card sits in the chain's root (the autocrafter whose push it redirects).
+        final boolean carded = chainRoot instanceof BlockEntity rootBe && Rsmbac.hasCard(rootBe);
         if (machine == null || isAutocrafter(machine)) {
-            return new Target(Kind.FREE, level, be.getBlockPos(), List.of(), -1, null, name, free);
+            return new Target(Kind.FREE, level, be.getBlockPos(), List.of(), -1, null, name, free, carded);
         }
         final TreeDumpApi.MachineInfo info = TreeDumpApi.machine(level, machine);
         if (info != null) {
-            return new Target(Kind.MACHINE, level, be.getBlockPos(), info.ids(), info.tier(), null, name, free);
+            return new Target(Kind.MACHINE, level, be.getBlockPos(), info.ids(), info.tier(), null, name, free, carded);
         }
         final ResourceLocation machineId = BuiltInRegistries.ITEM.getKey(machine.getBlockState().getBlock().asItem());
-        return new Target(Kind.MACHINE, level, be.getBlockPos(), List.of(machineId), -1, null, name, free);
+        return new Target(Kind.MACHINE, level, be.getBlockPos(), List.of(machineId), -1, null, name, free, carded);
     }
 
     private static boolean isAutocrafter(final BlockEntity be) {

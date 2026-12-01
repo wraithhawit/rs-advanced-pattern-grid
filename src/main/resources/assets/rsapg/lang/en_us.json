@@ -14,6 +14,7 @@
   "gui.rsapg.blanks.title": "Blank patterns come from the network",
   "gui.rsapg.blanks.plain": "Blank patterns: %s",
   "gui.rsapg.blanks.fluid": "Fluid Substitution Patterns: %s",
+  "gui.rsapg.blanks.spares": "Spares to keep (Autocrafting Upgrade): %s. Click to change",
   "gui.rsapg.tree.button": "Encode missing patterns",
   "gui.rsapg.tree.button.help": "Encodes a pattern for every recipe in this tree the network can't craft yet and puts each into a fitting autocrafter. Shows the plan first.",
   "gui.rsapg.tree.no_tree": "Build a recipe tree first.",
@@ -36,5 +37,9 @@
   "gui.rsapg.auto_place.stored": "Pattern put in network storage: %s",
   "gui.rsapg.auto_place.kept": "Pattern left in the output slot: %s, and the network wouldn't take it",
   "gui.rsapg.auto_place.unknown_machine": "no machine known for it (load the recipe with EMI's +)",
-  "gui.rsapg.auto_place.no_target": "no fitting autocrafter with a free slot"
+  "gui.rsapg.auto_place.no_target": "no fitting autocrafter with a free slot",
+  "item.rsapg.wireless_advanced_pattern_grid": "Wireless Advanced Pattern Grid",
+  "item.rsapg.creative_wireless_advanced_pattern_grid": "Creative Wireless Advanced Pattern Grid",
+  "key.rsapg.open_wireless_advanced_pattern_grid": "Open Wireless Advanced Pattern Grid",
+  "key.categories.rsapg": "Advanced Pattern Grid"
 }

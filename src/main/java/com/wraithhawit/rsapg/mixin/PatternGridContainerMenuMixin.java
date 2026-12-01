@@ -9,6 +9,7 @@ import com.refinedmods.refinedstorage.common.grid.AbstractGridContainerMenu;
 import com.refinedmods.refinedstorage.common.grid.GridData;
 import com.wraithhawit.rsapg.AdvancedGridHost;
 import com.wraithhawit.rsapg.AdvancedGridLogic;
+import com.wraithhawit.rsapg.AdvancedGridState;
 import com.wraithhawit.rsapg.menu.AdvancedGridProperties;
 import com.wraithhawit.rsapg.menu.AdvancedMenu;
 import com.refinedmods.refinedstorage.common.support.containermenu.ClientProperty;
@@ -113,6 +114,7 @@ public abstract class PatternGridContainerMenuMixin extends AbstractGridContaine
         rsapg$plainBlanks = addDataSlot(DataSlot.standalone());
         rsapg$fluidBlanks = addDataSlot(DataSlot.standalone());
         registerProperty(new ClientProperty<>(AdvancedGridProperties.AUTO_PLACE, false));
+        registerProperty(new ClientProperty<>(AdvancedGridProperties.SPARE_BLANKS, AdvancedGridState.MIN_SPARE_BLANKS));
     }
 
     @Inject(
@@ -130,6 +132,14 @@ public abstract class PatternGridContainerMenuMixin extends AbstractGridContaine
             value -> {
                 if (grid != null) {
                     ((AdvancedGridHost) grid).rsapg$state().autoPlace = value;
+                    grid.setChanged();
+                }
+            }));
+        registerProperty(new ServerProperty<>(AdvancedGridProperties.SPARE_BLANKS,
+            () -> grid != null ? ((AdvancedGridHost) grid).rsapg$state().spareBlanks : AdvancedGridState.MIN_SPARE_BLANKS,
+            value -> {
+                if (grid != null && value != null) {
+                    ((AdvancedGridHost) grid).rsapg$state().spareBlanks = AdvancedGridState.clampSpareBlanks(value);
                     grid.setChanged();
                 }
             }));
