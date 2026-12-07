@@ -26,9 +26,23 @@ EMI/JEI transfer and other addons keep working) with these differences:
 - **"Place created patterns" side button:** with it on, the normal create button puts the new pattern
   where the dump would (processing patterns need the recipe to have come in through EMI's "+" so the
   grid knows the machine); otherwise it goes into network storage. The action bar says where.
+- **Wireless Advanced Pattern Grid:** the same grid as an item. Sneak + use it on a Controller to
+  link it, then open it anywhere a Wireless Transmitter reaches, or with its own key binding. It runs
+  on energy like Refined Storage's wireless grid. The **Creative** version needs no energy. Recipe: an
+  Advanced Pattern Grid with an ender pearl above, an Advanced Processor below, and Quartz Enriched
+  Iron down both sides.
+- **[rsmbac](https://github.com/wraithhawit/rsmc)'s Wireless Autocrafting Card:** an autocrafter
+  with the card counts as one machine: the machine on the card's first link. The dump and
+  auto-place put patterns there like any other machine target. A pattern with a fluid input is never
+  placed in a carded autocrafter, since the card sends items only. The tree preview says why.
 
 Works with Refined Storage's autocrafter and Cable Tiers' tiered autocrafters. GregTech programmed
 circuits on patterns are handled by gttweaks, not here.
+
+## Download
+
+**[Latest release →](https://github.com/wraithhawit/rs-advanced-pattern-grid/releases/latest)**
+Delete any older `rsapg-*.jar` from `mods` first.
 
 ## Requirements
 
